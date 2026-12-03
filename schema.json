@@ -818,6 +818,21 @@
     {
       "properties": {
         "operation": {
+          "const": "search"
+        },
+        "admin_type": {
+          "const": "keyring"
+        }
+      },
+      "required": [
+        "operation",
+        "admin_type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "operation": {
           "const": "extract"
         },
         "admin_type": {

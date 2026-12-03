@@ -6,6 +6,7 @@
 #include <nlohmann/json-schema.hpp>
 #include <nlohmann/json.hpp>
 
+#include "irrsdl00.hpp"
 #include "irrsmo00.hpp"
 #include "irrsmo00_error.hpp"
 #include "keyring_extractor.hpp"
@@ -90,7 +91,10 @@ void SecurityAdmin::makeRequest(const char *p_request_json_string, int length) {
     request_.load(request_json);
 
     // Make Request To Corresponding Callable Service
-    if (request_.getOperation() == "extract" ||
+    if (request_.getOperation() == "search" &&
+        request_.getAdminType() == "keyring") {
+      IRRSDL00::searchKeyrings(request_);
+    } else if (request_.getOperation() == "extract" ||
         request_.getOperation() == "search") {
       if (request_.getAdminType() != "keyring") {
         Logger::getInstance().debug("Entering IRRSEQ00 path");

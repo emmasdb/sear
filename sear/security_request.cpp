@@ -278,8 +278,10 @@ void SecurityRequest::load(const nlohmann::json& request) {
     } else if (operation_ == "delete") {
       function_code_ = KEYRING_DELETE_FUNCTION_CODE;
     }
-    owner_   = request["owner"].get<std::string>();
-    keyring_ = request["keyring"].get<std::string>();
+    if (operation_ != "search") {
+      owner_   = request["owner"].get<std::string>();
+      keyring_ = request["keyring"].get<std::string>();
+    }
   } else if (admin_type_ == "certificate") {
     if (operation_ == "add") {
       function_code_ = CERTIFICATE_ADD_FUNCTION_CODE;

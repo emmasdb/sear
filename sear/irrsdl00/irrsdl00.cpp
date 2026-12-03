@@ -1,5 +1,10 @@
 #include "irrsdl00.hpp"
 
+#include <algorithm>
+#include <vector>
+
+#include "conversion.hpp"
+
 namespace SEAR {
 void IRRSDL00::callIRRSDL00(keyring_args_t *p_args,
                             uint32_t *p_parmlist_version, void *p_parmlist) {
@@ -10,6 +15,116 @@ void IRRSDL00::callIRRSDL00(keyring_args_t *p_args,
            p_args->ALET_RACF_rsn, &p_args->RACF_rsn, &p_args->function_code,
            &p_args->attributes, &p_args->RACF_user_id[0], &p_args->ring_name[0],
            p_parmlist_version, p_parmlist);
+}
+
+void IRRSDL00::searchKeyrings(SecurityRequest &request) {
+  request.setSEARReturnCode(4);
+  alignas(8) keyring_args_t args{};
+  args.function_code   = 0x0D;
+  uint32_t version     = 0;
+  uint32_t search_type = 0;
+  std::vector<char> buffer(RING_INFO_BUFFER_SIZE);
+  nlohmann::json profiles = nlohmann::json::array();
+  std::string previous_owner;
+  std::string previous_ring;
+
+  while (true) {
+    std::fill(buffer.begin(), buffer.end(), 0);
+    cddlx_get_ring_t parms{};
+    parms.cddlx_ring_srch_type = search_type;
+    parms.cddlx_ring_res_len  = static_cast<uint32_t>(buffer.size());
+    parms.cddlx_ring_res_ptr =
+      reinterpret_cast<ring_result_t *>(buffer.data());
+    callIRRSDL00(&args, &version, &parms);
+
+    request.setSAFReturnCode(args.SAF_rc);
+    request.setRACFReturnCode(args.RACF_rc);
+    request.setRACFReasonCode(args.RACF_rsn);
+
+    if (args.SAF_rc == 8 && args.RACF_rc == 8 && args.RACF_rsn == 40) {
+      if (parms.cddlx_ring_res_len <= buffer.size()) {
+        request.setSEARReturnCode(4);
+        throw SEARError(
+          "unable to search keyrings: invalid required buffer size");
+      }
+      buffer.resize(parms.cddlx_ring_res_len);
+      continue;
+    }
+    if (args.SAF_rc == 8 && args.RACF_rc == 8 && args.RACF_rsn == 32 &&
+        search_type == 0) {
+      request.setIntermediateResultJSON({{"profiles", profiles}});
+      request.setSEARReturnCode(0);
+      return;
+    }
+
+    bool complete =
+      args.SAF_rc == 0 && args.RACF_rc == 0 && args.RACF_rsn == 0;
+    bool more = args.SAF_rc == 4 && args.RACF_rc == 4 && args.RACF_rsn == 0;
+    bool restricted =
+      args.SAF_rc == 4 && args.RACF_rc == 4 && args.RACF_rsn == 8;
+    if (!complete && !more && !restricted) {
+      request.setSEARReturnCode(4);
+      throw SEARError("unable to search keyrings");
+    }
+
+    size_t offset = sizeof(uint32_t);
+    uint32_t ring_count;
+    std::memcpy(&ring_count, buffer.data(), sizeof(ring_count));
+    ring_count = ntohl(ring_count);
+    std::string last_owner;
+    std::string last_ring;
+    auto read_field = [&buffer, &offset]() {
+      if (offset >= buffer.size()) {
+        throw SEARError("invalid keyring search result");
+      }
+      size_t length = static_cast<unsigned char>(buffer[offset++]);
+      if (length > buffer.size() - offset) {
+        throw SEARError("invalid keyring search result");
+      }
+      std::string value(buffer.data() + offset, length);
+      offset += length;
+      return value;
+    };
+
+    for (uint32_t index = 0; index < ring_count; ++index) {
+      last_owner = read_field();
+      last_ring  = read_field();
+      if (last_owner.empty() || last_owner.size() > 8 || last_ring.empty() ||
+          last_ring.size() > 237 || buffer.size() - offset < sizeof(uint32_t)) {
+        throw SEARError("invalid keyring search result");
+      }
+      uint32_t cert_count;
+      std::memcpy(&cert_count, buffer.data() + offset, sizeof(cert_count));
+      offset += sizeof(cert_count);
+      cert_count = ntohl(cert_count);
+      for (uint32_t cert_index = 0; cert_index < cert_count; ++cert_index) {
+        read_field();
+        read_field();
+      }
+        profiles.push_back(
+          {{"owner", toUTF8(last_owner)}, {"keyring", toUTF8(last_ring)}});
+    }
+
+    if (!more) {
+      request.setIntermediateResultJSON({{"profiles", profiles}});
+      request.setSEARReturnCode(restricted ? 4 : 0);
+      return;
+    }
+    if (ring_count == 0 ||
+        (last_owner == previous_owner && last_ring == previous_ring)) {
+      request.setSEARReturnCode(4);
+      throw SEARError("unable to continue keyring search");
+    }
+    previous_owner = last_owner;
+    previous_ring  = last_ring;
+    std::memset(args.RACF_user_id, 0, sizeof(args.RACF_user_id));
+    std::memset(args.ring_name, 0, sizeof(args.ring_name));
+    args.RACF_user_id[0] = static_cast<char>(last_owner.size());
+    args.ring_name[0]    = static_cast<char>(last_ring.size());
+    std::memcpy(args.RACF_user_id + 1, last_owner.data(), last_owner.size());
+    std::memcpy(args.ring_name + 1, last_ring.data(), last_ring.size());
+    search_type = 1;
+  }
 }
 
 void IRRSDL00::extractKeyring(SecurityRequest &request,

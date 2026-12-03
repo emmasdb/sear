@@ -338,6 +338,7 @@ class IRRSDL00 {
                        uint32_t *p_len);
 
  public:
+  static void searchKeyrings(SecurityRequest &request);
   static void extractKeyring(SecurityRequest &request,
                              keyring_extract_arg_area_t *p_arg_area_keyring);
   static void addOrDeleteKeyring(SecurityRequest &request,

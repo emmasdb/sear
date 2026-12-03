@@ -228,6 +228,19 @@ const result = sear({
 console.log(JSON.stringify(result.result, null, 2));
 ```
 
+### Search for Keyrings
+
+```javascript
+const { sear } = require('./nodejs/sear');
+
+const result = sear({ operation: 'search', admin_type: 'keyring' });
+console.log(result.result.profiles);
+```
+
+Each profile contains `owner` and `keyring`. The search lists authorized real
+keyrings; RACF return/reason codes 4/8 indicate that some rings were omitted
+because of insufficient authority.
+
 ### Remove Certificate from Keyring
 
 ```javascript

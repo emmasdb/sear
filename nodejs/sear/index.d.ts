@@ -50,12 +50,12 @@ export interface SearRequest {
     dataset?: string;
 
     /**
-    * Keyring name (required for keyring and certificate operations)
+    * Keyring name (required for keyring extract/add/delete and certificate operations)
      */
     keyring?: string;
 
     /**
-    * Owner user ID (required for keyring and certificate operations)
+    * Owner user ID (required for keyring extract/add/delete and certificate operations)
      */
     owner?: string;
 

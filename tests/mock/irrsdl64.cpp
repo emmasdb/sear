@@ -17,6 +17,7 @@ int irrsdl64_result_size_mock = 0;
 int irrsdl64_saf_rc_mock      = 0;
 int irrsdl64_racf_rc_mock     = 0;
 int irrsdl64_racf_reason_mock = 0;
+irrsdl64_handler_t irrsdl64_handler_mock = nullptr;
 #endif
 
 extern void IRRSDL64(uint32_t *p_num_parms, char *p_workarea,
@@ -26,6 +27,11 @@ extern void IRRSDL64(uint32_t *p_num_parms, char *p_workarea,
                      uint8_t *p_function_code, uint32_t *p_attributes,
                      char *p_RACF_user_id, char *p_ring_name,
                      uint32_t *p_parmlist_version, void *p_parmlist) {
+  if (irrsdl64_handler_mock != nullptr) {
+    irrsdl64_handler_mock(p_function_code, p_RACF_user_id, p_ring_name,
+                         p_parmlist, p_SAF_RC, p_RACF_RC, p_RACF_RSN);
+    return;
+  }
   if (irrsdl64_result_mock != NULL && irrsdl64_result_size_mock > 0) {
     if (*p_function_code == 0x0D) {
       // Copy mock result for GetRingInfo to the result buffer.

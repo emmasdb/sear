@@ -51,6 +51,13 @@ void test_generate_extract_keyring_request();
 void test_parse_extract_keyring_result();
 void test_parse_extract_keyring_result_keyring_not_found();
 void test_parse_extract_keyring_result_required_parameter_missing();
+void test_search_keyrings_continuation();
+void test_search_keyrings_resize();
+void test_search_keyrings_restricted();
+void test_search_keyrings_empty();
+void test_search_keyrings_failure();
+void test_search_keyrings_invalid_result();
+void test_search_keyrings_no_progress();
 void test_generate_add_keyring_request();
 void test_generate_delete_keyring_request();
 

@@ -181,6 +181,13 @@ int main() {
   RUN_TEST(test_parse_extract_keyring_result);
   RUN_TEST(test_parse_extract_keyring_result_keyring_not_found);
   RUN_TEST(test_parse_extract_keyring_result_required_parameter_missing);
+    RUN_TEST(test_search_keyrings_continuation);
+    RUN_TEST(test_search_keyrings_resize);
+    RUN_TEST(test_search_keyrings_restricted);
+    RUN_TEST(test_search_keyrings_empty);
+    RUN_TEST(test_search_keyrings_failure);
+    RUN_TEST(test_search_keyrings_invalid_result);
+    RUN_TEST(test_search_keyrings_no_progress);
 
   RUN_TEST(test_generate_add_keyring_request);
 

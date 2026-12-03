@@ -5,6 +5,9 @@
 
 #include <cstdint>
 
+typedef void (*irrsdl64_handler_t)(uint8_t *, char *, char *, void *,
+                                   uint32_t *, uint32_t *, uint32_t *);
+
 // These globals need to be defined differently depending
 // on where they are compiled since BINDER on z/OS
 // and off platform link editors (i.e., Mac/Linux)
@@ -16,6 +19,7 @@ extern int irrsdl64_result_size_mock;
 extern int irrsdl64_saf_rc_mock;
 extern int irrsdl64_racf_rc_mock;
 extern int irrsdl64_racf_reason_mock;
+extern irrsdl64_handler_t irrsdl64_handler_mock;
 #else
 // Mocked Values
 char *irrsdl64_result_mock    = NULL;
@@ -23,6 +27,7 @@ int irrsdl64_result_size_mock = 0;
 int irrsdl64_saf_rc_mock      = 0;
 int irrsdl64_racf_rc_mock     = 0;
 int irrsdl64_racf_reason_mock = 0;
+irrsdl64_handler_t irrsdl64_handler_mock = nullptr;
 #endif
 
 extern "C" {
