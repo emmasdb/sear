@@ -159,7 +159,7 @@ const trait_key_mapping_t RESOURCE_BASE_SEGMENT_MAP[]{
      TRAIT_TYPE_STRING,    {true, true, true, false},
      },
     {
-     "base:members",   "member",
+    "base:members",   "memcnt",
      TRAIT_TYPE_REPEAT, {false, false, false, false},
      },
     {
@@ -316,6 +316,10 @@ const trait_key_mapping_t RESOURCE_CDTINFO_KEY_MAP[]{
 };
 
 const trait_key_mapping_t RESOURCE_CFDEF_KEY_MAP[]{
+    {
+     "cfdef:acee", "cfacee",
+     TRAIT_TYPE_BOOLEAN, {true, false, false, false},
+     },
     {
      "cfdef:custom_field_data_type", "cfdtype",
      TRAIT_TYPE_STRING, {true, false, false, false},
@@ -524,7 +528,19 @@ const trait_key_mapping_t RESOURCE_IDTPARMS_KEY_MAP[]{
     {
      "idtparms:use_for_any_application",  "anyappl",
      TRAIT_TYPE_PSEUDO_BOOLEAN,  {true, false, false, true},
-     }
+    },
+    {
+     "idtparms:protection_allowed", "idtprota",
+     TRAIT_TYPE_PSEUDO_BOOLEAN, {true, false, false, true},
+    },
+    {
+     "idtparms:signature_label_primary", "siglabp",
+     TRAIT_TYPE_STRING, {true, false, false, true},
+    },
+    {
+     "idtparms:signature_key_id_primary", "sigkidp",
+     TRAIT_TYPE_STRING, {true, false, false, true},
+    }
 };
 
 const trait_key_mapping_t RESOURCE_JES_KEY_MAP[]{
