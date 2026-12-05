@@ -1,6 +1,8 @@
 #include "irrsdl00.hpp"
 
 #include <algorithm>
+#include <cstring>
+#include <string>
 #include <vector>
 
 #include "conversion.hpp"
@@ -32,7 +34,7 @@ void IRRSDL00::searchKeyrings(SecurityRequest &request) {
     std::fill(buffer.begin(), buffer.end(), 0);
     cddlx_get_ring_t parms{};
     parms.cddlx_ring_srch_type = search_type;
-    parms.cddlx_ring_res_len  = static_cast<uint32_t>(buffer.size());
+    parms.cddlx_ring_res_len = static_cast<uint32_t>(buffer.size());
     parms.cddlx_ring_res_ptr =
       reinterpret_cast<ring_result_t *>(buffer.data());
     callIRRSDL00(&args, &version, &parms);
@@ -43,27 +45,24 @@ void IRRSDL00::searchKeyrings(SecurityRequest &request) {
 
     if (args.SAF_rc == 8 && args.RACF_rc == 8 && args.RACF_rsn == 40) {
       if (parms.cddlx_ring_res_len <= buffer.size()) {
-        request.setSEARReturnCode(4);
         throw SEARError(
-          "unable to search keyrings: invalid required buffer size");
+            "unable to search keyrings: invalid required buffer size");
       }
       buffer.resize(parms.cddlx_ring_res_len);
       continue;
     }
-    if (args.SAF_rc == 8 && args.RACF_rc == 8 && args.RACF_rsn == 32 &&
-        search_type == 0) {
+    if (args.SAF_rc == 8 && args.RACF_rc == 8 && args.RACF_rsn == 32) {
       request.setIntermediateResultJSON({{"profiles", profiles}});
       request.setSEARReturnCode(0);
       return;
     }
 
     bool complete =
-      args.SAF_rc == 0 && args.RACF_rc == 0 && args.RACF_rsn == 0;
+        args.SAF_rc == 0 && args.RACF_rc == 0 && args.RACF_rsn == 0;
     bool more = args.SAF_rc == 4 && args.RACF_rc == 4 && args.RACF_rsn == 0;
     bool restricted =
       args.SAF_rc == 4 && args.RACF_rc == 4 && args.RACF_rsn == 8;
     if (!complete && !more && !restricted) {
-      request.setSEARReturnCode(4);
       throw SEARError("unable to search keyrings");
     }
 
@@ -101,7 +100,7 @@ void IRRSDL00::searchKeyrings(SecurityRequest &request) {
         read_field();
         read_field();
       }
-        profiles.push_back(
+      profiles.push_back(
           {{"owner", toUTF8(last_owner)}, {"keyring", toUTF8(last_ring)}});
     }
 
@@ -112,7 +111,6 @@ void IRRSDL00::searchKeyrings(SecurityRequest &request) {
     }
     if (ring_count == 0 ||
         (last_owner == previous_owner && last_ring == previous_ring)) {
-      request.setSEARReturnCode(4);
       throw SEARError("unable to continue keyring search");
     }
     previous_owner = last_owner;

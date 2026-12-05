@@ -15,6 +15,7 @@
 namespace {
 enum class SearchScenario {
   continuation,
+  continuation_end,
   resize,
   restricted,
   empty,
@@ -33,17 +34,18 @@ void mock_keyring_search(uint8_t *function_code, char *owner, char *ring,
   ++search_calls;
   search_arguments_valid &= *function_code == 0x0D;
   if ((search_scenario == SearchScenario::continuation ||
+      search_scenario == SearchScenario::continuation_end ||
        search_scenario == SearchScenario::no_progress) && search_calls == 2) {
     std::string returned_owner(owner + 1, static_cast<unsigned char>(owner[0]));
     std::string returned_ring(ring + 1, static_cast<unsigned char>(ring[0]));
     __e2a_l(returned_owner.data(), returned_owner.size());
     __e2a_l(returned_ring.data(), returned_ring.size());
     search_arguments_valid &= parms->cddlx_ring_srch_type == 1 &&
-                  returned_owner == "USER1" &&
-                  returned_ring == "Ring A";
+                              returned_owner == "USER1" &&
+                              returned_ring == "Ring A";
   } else {
-    search_arguments_valid &=
-      parms->cddlx_ring_srch_type == 0 && owner[0] == 0 && ring[0] == 0;
+    search_arguments_valid &= parms->cddlx_ring_srch_type == 0 &&
+                              owner[0] == 0 && ring[0] == 0;
   }
 
   *saf_rc = *racf_rc = *reason = 0;
@@ -54,8 +56,14 @@ void mock_keyring_search(uint8_t *function_code, char *owner, char *ring,
     return;
   }
   if (search_scenario == SearchScenario::resize && search_calls == 2) {
-    search_arguments_valid &=
-      parms->cddlx_ring_res_len == RING_INFO_BUFFER_SIZE * 2;
+    search_arguments_valid &= parms->cddlx_ring_res_len ==
+                              RING_INFO_BUFFER_SIZE * 2;
+  }
+  if (search_scenario == SearchScenario::continuation_end &&
+      search_calls == 2) {
+    *saf_rc = *racf_rc = 8;
+    *reason = 32;
+    return;
   }
   if (search_scenario == SearchScenario::empty ||
       search_scenario == SearchScenario::failure) {
@@ -65,6 +73,8 @@ void mock_keyring_search(uint8_t *function_code, char *owner, char *ring,
   }
 
   if ((search_scenario == SearchScenario::continuation && search_calls == 1) ||
+      (search_scenario == SearchScenario::continuation_end &&
+       search_calls == 1) ||
       search_scenario == SearchScenario::no_progress) {
     *saf_rc = *racf_rc = 4;
   } else if (search_scenario == SearchScenario::restricted) {
@@ -111,21 +121,30 @@ nlohmann::json run_keyring_search(SearchScenario scenario) {
   irrsdl64_handler_mock = nullptr;
   return nlohmann::json::parse(result->result_json);
 }
-}
+}  // namespace
 
 void test_search_keyrings_continuation() {
   auto result = run_keyring_search(SearchScenario::continuation);
   TEST_ASSERT_TRUE(search_arguments_valid);
   TEST_ASSERT_EQUAL_INT(2, search_calls);
   TEST_ASSERT_EQUAL_INT(2, result["profiles"].size());
-    TEST_ASSERT_EQUAL_STRING(
+  TEST_ASSERT_EQUAL_STRING(
       "USER1", result["profiles"][0]["owner"].get<std::string>().c_str());
-    TEST_ASSERT_EQUAL_STRING(
+  TEST_ASSERT_EQUAL_STRING(
       "Ring A", result["profiles"][0]["keyring"].get<std::string>().c_str());
-    TEST_ASSERT_EQUAL_STRING(
+  TEST_ASSERT_EQUAL_STRING(
       "USER2", result["profiles"][1]["owner"].get<std::string>().c_str());
-    TEST_ASSERT_EQUAL_STRING(
+  TEST_ASSERT_EQUAL_STRING(
       "Ring B", result["profiles"][1]["keyring"].get<std::string>().c_str());
+  TEST_ASSERT_EQUAL_INT(0,
+                        result["return_codes"]["sear_return_code"].get<int>());
+}
+
+void test_search_keyrings_continuation_end() {
+  auto result = run_keyring_search(SearchScenario::continuation_end);
+  TEST_ASSERT_TRUE(search_arguments_valid);
+  TEST_ASSERT_EQUAL_INT(2, search_calls);
+  TEST_ASSERT_EQUAL_INT(1, result["profiles"].size());
   TEST_ASSERT_EQUAL_INT(0,
                         result["return_codes"]["sear_return_code"].get<int>());
 }
