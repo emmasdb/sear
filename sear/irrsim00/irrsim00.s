@@ -7,7 +7,7 @@ CALSIM   TITLE 'Glue code to call RACF R_usermap'
          EJECT ,
 
 *---------------------------------------------------------------------*
-* Establish an LE environment with correct addressability             *
+* Establish an XPLINK stack frame in the caller's LE environment     *
 *---------------------------------------------------------------------*
 CALSIM   CELQPRLG DSASIZE=DSASIZ,     Use calculated size of DSA       *
                BASEREG=NONE,          Use relative addressing          *
@@ -22,60 +22,13 @@ callIrrsim00 ALIAS C'callIrrsim00'
          EJECT ,
 
 *---------------------------------------------------------------------*
-* Keep a copy of our environment across function calls                *
+* Use the save areas supplied 64 bytes after the parameter list.       *
 *---------------------------------------------------------------------*
-SAVEENV  DS    0H
-         LGR   R10,R5
-         USING CALSIM1,R10
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Preserve the caller-supplied IRRSIM00 parameter list pointer.       *
-*---------------------------------------------------------------------*
-PARMCHEK DS    0H
-         LTGR  R12,R1
-         LGR   R8,R1
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Grab some storage to build a 31-bit stack                           *
-*---------------------------------------------------------------------*
-GETSTOR  DS    0H
-         XGR   R1,R1
-         AGHI  R1,STOR31L             Size of data to obtain for us
-         STG   R1,PARM1               Parm for call to malloc31
-
-         LMG   R5,R6,MALL31FD         Setup function descriptor
-         BASR  R7,R6                  Call function
-         NOPR  0
-
-CEEWSA   LOCTR
-C_WSA64  CATTR DEFLOAD,RMODE(64),PART(CALSIM1)
-MALLOC31 ALIAS C'__malloc31'
-MALLOC31 AMODE 64
-MALLOC31 XATTR LINKAGE(XPLINK),SCOPE(IMPORT),REF(CODE)
-MALL31FD DC    RD(MALLOC31)
-         DC    VD(MALLOC31)
-CALSIM   LOCTR
-
-         DS    0H
-         LGR   R5,R10                 Restore our environment
-         LTR   R3,R3                  Was call successful?
-         JZ    NOMALL31               Terminate if no storage
-
-         LGR   R12,R3                 Return from malloc into R12
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Build a fully-working stack                                         *
-*---------------------------------------------------------------------*
-SKIPMALL DS    0H
-         USING STOR31,R12             Address dedicated 31-bit storage
-         LGR   R1,R8
+         LA    R12,64(R1)
+         USING STOR31,R12
 
          LA    R13,SAVEAREA           Point R13 at the save area ...
          XC    SAVEAREA,SAVEAREA      ... and clear
-         XC    IRRSRC,IRRSRC          Clear RC placeholder
          EJECT ,
 
 *---------------------------------------------------------------------*
@@ -89,47 +42,7 @@ CALLPROG DS    0H
          BALR  R14,R15                Off we go ...
          LMH   R2,R14,SAVEHIGH        Restore the high halves
          SAM64
-         ST    R15,IRRSRC             Save the return code
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Release our 31-bit storage                                          *
-*---------------------------------------------------------------------*
-RELEASE  DS    0H
-         STG   R12,PARM1              Pointer to data to free
-
-         LMG   R5,R6,FREE_FD          Setup function descriptor
-         BASR  R7,R6                  Call function
-         NOPR  0
-
-CEEWSA   LOCTR
-C_WSA64  CATTR DEFLOAD,RMODE(64),PART(CALSIM1)
-FREE     ALIAS C'free'
-FREE     AMODE 64
-FREE     XATTR LINKAGE(XPLINK),SCOPE(IMPORT),REF(CODE)
-FREE_FD  DC    RD(FREE)
-         DC    VD(FREE)
-CALSIM   LOCTR
-
-SKIPFREE DS    0H
-         DROP  R12                    31-bit storage now gone
-         LGR   R5,R10                 Restore our environment
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Set return code from called routine                                 *
-*---------------------------------------------------------------------*
-         DS    0H
-         L     R3,IRRSRC              Restore RC from IRRSIM00 call
-         J     RETURN                 All finished
-         EJECT ,
-
-*---------------------------------------------------------------------*
-* Failure has occurred allocating 31-bit storage                      *
-*---------------------------------------------------------------------*
-NOMALL31 DS    0H
-         LHI   R3,-2
-         J     RETURN
+         LR    R3,R15                 Return RC from IRRSIM00
          EJECT ,
 
 *---------------------------------------------------------------------*
@@ -140,8 +53,8 @@ RETURN   DS    0H
          EJECT ,
 
          DROP  R4
-         DROP  R10
          DROP  R11
+         DROP  R12
 
 *---------------------------------------------------------------------*
 * Dynamic storage                                                     *

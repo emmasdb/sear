@@ -17,6 +17,18 @@
 
 namespace SEAR {
 namespace {
+struct IRRSIM00Allocation {
+  irrsim00_arg_area_t arg_area;
+  uint32_t save_area[18 + 13];
+};
+
+#ifdef __TOS_390__
+static_assert(offsetof(IRRSIM00Allocation, save_area) -
+                  offsetof(irrsim00_arg_area_t, arg_pointers) ==
+        64,
+        "IRRSIM00 assembler save-area offset must match C++ layout");
+#endif
+
 struct IRRSIM00ArgAreaDeleter {
   void operator()(void *ptr) const {
     Logger::getInstance().debugFree(ptr);
@@ -25,23 +37,23 @@ struct IRRSIM00ArgAreaDeleter {
   }
 };
 
-std::unique_ptr<irrsim00_arg_area_t, IRRSIM00ArgAreaDeleter>
+std::unique_ptr<IRRSIM00Allocation, IRRSIM00ArgAreaDeleter>
 makeIRRSIM00ArgArea() {
-  auto *p_arg_area = static_cast<irrsim00_arg_area_t *>(
-      __malloc31(sizeof(irrsim00_arg_area_t)));
+  auto *p_arg_area = static_cast<IRRSIM00Allocation *>(
+      __malloc31(sizeof(IRRSIM00Allocation)));
   if (p_arg_area == nullptr) {
     throw std::bad_alloc();
   }
   Logger::getInstance().debugAllocate(p_arg_area, 31,
-                                      sizeof(irrsim00_arg_area_t));
-  return std::unique_ptr<irrsim00_arg_area_t, IRRSIM00ArgAreaDeleter>(
+                                        sizeof(IRRSIM00Allocation));
+                      return std::unique_ptr<IRRSIM00Allocation, IRRSIM00ArgAreaDeleter>(
       p_arg_area);
 }
 }  // namespace
 
 void IRRSIM00::map(SecurityRequest &request) {
   auto arg_area_unique_ptr = makeIRRSIM00ArgArea();
-  irrsim00_arg_area_t *p_arg_area = arg_area_unique_ptr.get();
+  irrsim00_arg_area_t *p_arg_area = &arg_area_unique_ptr->arg_area;
   std::memset(p_arg_area, 0, sizeof(irrsim00_arg_area_t));
 
   IRRSIM00::buildRequest(p_arg_area, request);
