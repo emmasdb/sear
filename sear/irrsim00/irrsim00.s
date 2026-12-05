@@ -21,8 +21,13 @@ callIrrsim00 ALIAS C'callIrrsim00'
          USING MYPARMS,R11            Parameters supplied to us
          EJECT ,
 
+CEEWSA   LOCTR
+C_WSA64  CATTR DEFLOAD,RMODE(64),PART(CALSIM1)
+         DC    D'0'
+CALSIM   LOCTR
+
 *---------------------------------------------------------------------*
-* Use the save areas supplied 64 bytes after the parameter list.       *
+* Use save areas 64 bytes after the parameter list.                   *
 *---------------------------------------------------------------------*
          LA    R12,64(R1)
          USING STOR31,R12
